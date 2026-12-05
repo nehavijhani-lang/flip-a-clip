@@ -1,0 +1,1030 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FlipClip Web - Flipbook Animator</title>
+    <style>
+        :root {
+            --bg-color: #121214;
+            --panel-bg: #1e1e24;
+            --accent-color: #ff6b6b;
+            --accent-hover: #ff5252;
+            --text-color: #e1e1e6;
+            --text-muted: #a0a0ab;
+            --border-color: #2a2a35;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* Top Navigation Bar */
+        header {
+            height: 60px;
+            background-color: var(--panel-bg);
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+        }
+
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-area h1 {
+            font-size: 1.2rem;
+            color: var(--accent-color);
+            font-weight: 700;
+            letter-spacing: 0.5px;
+        }
+
+        .project-name-input {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 6px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            outline: none;
+            width: 180px;
+            transition: border-color 0.2s;
+        }
+
+        .project-name-input:focus {
+            border-color: var(--accent-color);
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 10px;
+        }
+
+        /* Main App Layout */
+        .app-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .workspace {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background: radial-gradient(circle, #1a1a22 0%, #0d0d10 100%);
+            overflow: hidden;
+        }
+
+        /* Canvas Wrapper & Ghost Overlay */
+        .canvas-wrapper {
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+            border-radius: 4px;
+            overflow: hidden;
+            background: #ffffff;
+        }
+
+        canvas {
+            display: block;
+            cursor: crosshair;
+            background: #ffffff;
+        }
+
+        #onionCanvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            pointer-events: none;
+            opacity: 0.35; /* Ghost light pad effect */
+        }
+
+        /* Toolbar / Floating Controls */
+        .toolbar {
+            position: absolute;
+            left: 20px;
+            top: 20px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            z-index: 10;
+        }
+
+        .tool-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .tool-btn, .action-btn {
+            background: transparent;
+            border: 1px solid transparent;
+            color: var(--text-muted);
+            width: 40px;
+            height: 40px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: all 0.2s;
+            font-size: 1rem;
+        }
+
+        .tool-btn:hover, .action-btn:hover {
+            background: rgba(255,255,255,0.05);
+            color: var(--text-color);
+        }
+
+        .tool-btn.active {
+            background: var(--accent-color);
+            color: #fff;
+        }
+
+        .divider {
+            height: 1px;
+            background: var(--border-color);
+            margin: 4px 0;
+        }
+
+        /* Brush settings panel */
+        .settings-panel {
+            position: absolute;
+            left: 80px;
+            top: 20px;
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            box-shadow: 0 8px 16px rgba(0,0,0,0.3);
+            z-index: 10;
+            width: 180px;
+        }
+
+        .setting-item {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .setting-item input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent-color);
+        }
+
+        .setting-item input[type="color"] {
+            -webkit-appearance: none;
+            border: none;
+            width: 100%;
+            height: 30px;
+            border-radius: 6px;
+            cursor: pointer;
+            background: none;
+        }
+
+        .setting-item input[type="color"]::-webkit-color-swatch-wrapper {
+            padding: 0;
+        }
+
+        .setting-item input[type="color"]::-webkit-color-swatch {
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+        }
+
+        /* Timeline / Frame Strip */
+        .timeline {
+            height: 110px;
+            background-color: var(--panel-bg);
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            padding: 0 20px;
+            gap: 15px;
+        }
+
+        .playback-controls {
+            display: flex;
+            gap: 8px;
+        }
+
+        .frames-scroll-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            overflow-x: auto;
+            padding: 10px 0;
+            scroll-behavior: smooth;
+        }
+
+        .frames-scroll-container::-webkit-scrollbar {
+            height: 6px;
+        }
+        .frames-scroll-container::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 3px;
+        }
+
+        .frame-thumb {
+            min-width: 70px;
+            height: 70px;
+            background: #fff;
+            border: 2px solid var(--border-color);
+            border-radius: 8px;
+            position: relative;
+            cursor: pointer;
+            overflow: hidden;
+            transition: transform 0.1s, border-color 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .frame-thumb:hover {
+            transform: translateY(-2px);
+            border-color: var(--text-muted);
+        }
+
+        .frame-thumb.active {
+            border-color: var(--accent-color);
+            box-shadow: 0 0 10px rgba(255, 107, 107, 0.3);
+        }
+
+        .frame-thumb canvas {
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+
+        .frame-number {
+            position: absolute;
+            bottom: 2px;
+            left: 4px;
+            font-size: 0.65rem;
+            color: #333;
+            background: rgba(255,255,255,0.8);
+            padding: 1px 4px;
+            border-radius: 4px;
+            font-weight: bold;
+        }
+
+        .add-frame-btn {
+            min-width: 60px;
+            height: 70px;
+            background: rgba(255,255,255,0.03);
+            border: 2px dashed var(--border-color);
+            border-radius: 8px;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 4px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .add-frame-btn:hover {
+            background: rgba(255,255,255,0.06);
+            border-color: var(--accent-color);
+            color: var(--accent-color);
+        }
+
+        /* Standard Buttons */
+        .btn {
+            background: var(--border-color);
+            color: var(--text-color);
+            border: none;
+            padding: 8px 16px;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.2s;
+        }
+
+        .btn:hover {
+            background: #3a3a48;
+        }
+
+        .btn-primary {
+            background: var(--accent-color);
+            color: #fff;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent-hover);
+        }
+
+        /* Modal Overlay */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.7);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal {
+            background: var(--panel-bg);
+            border: 1px solid var(--border-color);
+            border-radius: 14px;
+            width: 400px;
+            max-width: 90%;
+            padding: 24px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+            transform: scale(0.95);
+            transition: transform 0.2s;
+        }
+
+        .modal-overlay.active .modal {
+            transform: scale(1);
+        }
+
+        .modal h2 {
+            font-size: 1.2rem;
+            color: var(--text-color);
+        }
+
+        .project-list {
+            max-height: 250px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .project-item {
+            background: rgba(0,0,0,0.2);
+            padding: 12px;
+            border-radius: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+
+        .project-item:hover {
+            border-color: var(--accent-color);
+        }
+
+        .project-info h3 {
+            font-size: 0.95rem;
+            margin-bottom: 2px;
+        }
+
+        .project-info span {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .project-actions {
+            display: flex;
+            gap: 6px;
+        }
+
+        .icon-btn {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            padding: 6px;
+            border-radius: 4px;
+            transition: color 0.2s, background 0.2s;
+        }
+
+        .icon-btn:hover {
+            color: var(--text-color);
+            background: rgba(255,255,255,0.05);
+        }
+
+        .icon-btn.delete:hover {
+            color: var(--accent-color);
+        }
+
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+
+        /* Onion skin toggle switch indicator on workspace */
+        .onion-badge {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(30, 30, 36, 0.8);
+            border: 1px solid var(--border-color);
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            backdrop-filter: blur(4px);
+            z-index: 10;
+        }
+
+        .onion-dot {
+            width: 8px;
+            height: 8px;
+            background: #555;
+            border-radius: 50%;
+            transition: background 0.2s;
+        }
+
+        .onion-badge.active .onion-dot {
+            background: #4cd137;
+            box-shadow: 0 0 8px #4cd137;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Header -->
+    <header>
+        <div class="logo-area">
+            <h1>🎬 FlipClip Web</h1>
+            <input type="text" id="projectName" class="project-name-input" value="My Awesome Animation" placeholder="Project Name">
+        </div>
+        <div class="header-actions">
+            <button class="btn" id="newProjectBtn">📄 New</button>
+            <button class="btn" id="openModalBtn">📂 Open</button>
+            <button class="btn btn-primary" id="saveProjectBtn">💾 Save Project</button>
+        </div>
+    </header>
+
+    <!-- Main Workspace Container -->
+    <div class="app-container">
+        
+        <!-- Workspace Area -->
+        <div class="workspace" id="workspace">
+            
+            <div class="onion-badge active" id="onionBadge">
+                <div class="onion-dot"></div>
+                <span>Light Pad (Onion Skin) On</span>
+            </div>
+
+            <!-- Drawing Toolbar -->
+            <div class="toolbar">
+                <div class="tool-group">
+                    <button class="tool-btn active" data-tool="brush" title="Brush">✏️</button>
+                    <button class="tool-btn" data-tool="eraser" title="Eraser">🧹</button>
+                </div>
+                <div class="divider"></div>
+                <div class="tool-group">
+                    <button class="tool-btn" id="clearBtn" title="Clear Current Frame">🗑️</button>
+                    <button class="tool-btn" id="onionToggleBtn" title="Toggle Light Pad (Onion Skin)">💡</button>
+                </div>
+            </div>
+
+            <!-- Brush settings -->
+            <div class="settings-panel">
+                <div class="setting-item">
+                    <label>Color</label>
+                    <input type="color" id="brushColor" value="#000000">
+                </div>
+                <div class="setting-item">
+                    <label>Size: <span id="brushSizeVal">5</span>px</label>
+                    <input type="range" id="brushSize" min="1" max="50" value="5">
+                </div>
+            </div>
+
+            <!-- Main Interactive Canvas and Ghost Onion Canvas Overlay -->
+            <div class="canvas-wrapper" id="canvasWrapper">
+                <canvas id="onionCanvas" width="500" height="400"></canvas>
+                <canvas id="mainCanvas" width="500" height="400"></canvas>
+            </div>
+        </div>
+
+        <!-- Timeline Frame Strip -->
+        <div class="timeline">
+            <div class="playback-controls">
+                <button class="btn" id="playBtn" title="Play Animation">▶ Play</button>
+            </div>
+            
+            <div class="frames-scroll-container" id="framesContainer">
+                <!-- Frame thumbnails injected via JavaScript -->
+            </div>
+
+            <button class="add-frame-btn" id="addFrameBtn" title="Add New Frame">
+                <span>➕</span>
+                <span style="font-size: 0.7rem;">Frame</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Open Project Modal -->
+    <div class="modal-overlay" id="openModal">
+        <div class="modal">
+            <h2>Open Project</h2>
+            <div class="project-list" id="projectListContainer">
+                <!-- Saved projects injected here -->
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="closeModalBtn">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- App State ---
+        const CANVAS_WIDTH = 500;
+        const CANVAS_HEIGHT = 400;
+
+        let frames = []; // Array of ImageData or dataURLs representing each frame
+        let currentFrameIndex = 0;
+        let isPlaying = false;
+        let playInterval = null;
+
+        // Tool settings
+        let currentTool = 'brush'; // 'brush' or 'eraser'
+        let brushColor = '#000000';
+        let brushSize = 5;
+        let onionSkinEnabled = true;
+
+        // Drawing states
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+
+        // DOM Elements
+        const mainCanvas = document.getElementById('mainCanvas');
+        const mainCtx = mainCanvas.getContext('2d');
+        const onionCanvas = document.getElementById('onionCanvas');
+        const onionCtx = onionCanvas.getContext('2d');
+        
+        const projectNameInput = document.getElementById('projectName');
+        const framesContainer = document.getElementById('framesContainer');
+        const addFrameBtn = document.getElementById('addFrameBtn');
+        const playBtn = document.getElementById('playBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const onionToggleBtn = document.getElementById('onionToggleBtn');
+        const onionBadge = document.getElementById('onionBadge');
+        
+        const brushColorInput = document.getElementById('brushColor');
+        const brushSizeInput = document.getElementById('brushSize');
+        const brushSizeVal = document.getElementById('brushSizeVal');
+
+        const saveProjectBtn = document.getElementById('saveProjectBtn');
+        const openModalBtn = document.getElementById('openModalBtn');
+        const newProjectBtn = document.getElementById('newProjectBtn');
+        const openModal = document.getElementById('openModal');
+        const closeModalBtn = document.getElementById('closeModalBtn');
+        const projectListContainer = document.getElementById('projectListContainer');
+
+        // --- Initialization ---
+        function init() {
+            // Setup initial canvas background white
+            mainCtx.fillStyle = '#ffffff';
+            mainCtx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+
+            if (frames.length === 0) {
+                frames.push(mainCanvas.toDataURL());
+            }
+
+            renderTimeline();
+            updateOnionSkin();
+
+            // Event Listeners for Drawing
+            mainCanvas.addEventListener('mousedown', startDrawing);
+            mainCanvas.addEventListener('mousemove', draw);
+            mainCanvas.addEventListener('mouseup', stopDrawing);
+            mainCanvas.addEventListener('mouseleave', stopDrawing);
+
+            // Touch support for mobile/tablets
+            mainCanvas.addEventListener('touchstart', handleTouch);
+            mainCanvas.addEventListener('touchmove', handleTouch);
+            mainCanvas.addEventListener('touchend', stopDrawing);
+
+            // Tools events
+            document.querySelectorAll('.tool-btn[data-tool]').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    document.querySelectorAll('.tool-btn[data-tool]').forEach(b => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    currentTool = btn.getAttribute('data-tool');
+                });
+            });
+
+            brushColorInput.addEventListener('input', (e) => { brushColor = e.target.value; });
+            brushSizeInput.addEventListener('input', (e) => {
+                brushSize = e.target.value;
+                brushSizeVal.textContent = brushSize;
+            });
+
+            clearBtn.addEventListener('click', clearCurrentFrame);
+            onionToggleBtn.addEventListener('click', toggleOnionSkin);
+            
+            addFrameBtn.addEventListener('click', addNewFrame);
+            playBtn.addEventListener('click', togglePlay);
+
+            // Project management bindings
+            saveProjectBtn.addEventListener('click', saveProject);
+            openModalBtn.addEventListener('click', showOpenModal);
+            closeModalBtn.addEventListener('click', () => openModal.classList.remove('active'));
+            newProjectBtn.addEventListener('click', createNewProject);
+        }
+
+        // --- Drawing Logic ---
+        function getMousePos(e) {
+            const rect = mainCanvas.getBoundingClientRect();
+            return {
+                x: e.clientX - rect.left,
+                y: e.clientY - rect.top
+            };
+        }
+
+        function startDrawing(e) {
+            if (isPlaying) return;
+            isDrawing = true;
+            const pos = getMousePos(e);
+            lastX = pos.x;
+            lastY = pos.y;
+        }
+
+        function draw(e) {
+            if (!isDrawing || isPlaying) return;
+            const pos = getMousePos(e);
+
+            mainCtx.lineWidth = brushSize;
+            mainCtx.lineCap = 'round';
+            mainCtx.lineJoin = 'round';
+
+            if (currentTool === 'brush') {
+                mainCtx.globalCompositeOperation = 'source-over';
+                mainCtx.strokeStyle = brushColor;
+            } else if (currentTool === 'eraser') {
+                mainCtx.globalCompositeOperation = 'source-over';
+                mainCtx.strokeStyle = '#ffffff'; // Erase by painting white
+            }
+
+            mainCtx.beginPath();
+            mainCtx.moveTo(lastX, lastY);
+            mainCtx.lineTo(pos.x, pos.y);
+            mainCtx.stroke();
+
+            lastX = pos.x;
+            lastY = pos.y;
+
+            // Save live state to current frame array
+            frames[currentFrameIndex] = mainCanvas.toDataURL();
+            updateThumbnail(currentFrameIndex);
+        }
+
+        function stopDrawing() {
+            if (!isDrawing) return;
+            isDrawing = false;
+            // Finalize frame capture
+            frames[currentFrameIndex] = mainCanvas.toDataURL();
+            updateThumbnail(currentFrameIndex);
+        }
+
+        function handleTouch(e) {
+            if (isPlaying) return;
+            e.preventDefault();
+            const touch = e.touches[0];
+            const mouseEvent = new MouseEvent(e.type === 'touchstart' ? 'mousedown' : e.type === 'touchmove' ? 'mousemove' : 'mouseup', {
+                clientX: touch.clientX,
+                clientY: touch.clientY
+            });
+            mainCanvas.dispatchEvent(mouseEvent);
+        }
+
+        function clearCurrentFrame() {
+            if (isPlaying) return;
+            mainCtx.fillStyle = '#ffffff';
+            mainCtx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            frames[currentFrameIndex] = mainCanvas.toDataURL();
+            updateThumbnail(currentFrameIndex);
+            updateOnionSkin();
+        }
+
+        // --- Light Pad / Ghost Image (Onion Skinning) ---
+        function toggleOnionSkin() {
+            onionSkinEnabled = !onionSkinEnabled;
+            if (onionSkinEnabled) {
+                onionBadge.classList.add('active');
+                onionBadge.querySelector('span').textContent = 'Light Pad (Onion Skin) On';
+            } else {
+                onionBadge.classList.remove('active');
+                onionBadge.querySelector('span').textContent = 'Light Pad (Onion Skin) Off';
+            }
+            updateOnionSkin();
+        }
+
+        function updateOnionSkin() {
+            onionCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            if (!onionSkinEnabled || currentFrameIndex === 0) return;
+
+            // Grab the previous frame to act as the ghost light pad sheet
+            const prevFrameDataUrl = frames[currentFrameIndex - 1];
+            const img = new Image();
+            img.onload = function() {
+                onionCtx.save();
+                onionCtx.globalAlpha = 0.3; // Light pad ghost opacity
+                onionCtx.drawImage(img, 0, 0);
+                onionCtx.restore();
+            };
+            img.src = prevFrameDataUrl;
+        }
+
+        // --- Frame & Timeline Management ---
+        function loadFrame(index) {
+            if (isPlaying) return;
+            currentFrameIndex = index;
+            
+            const img = new Image();
+            img.onload = function() {
+                mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                mainCtx.drawImage(img, 0, 0);
+                updateOnionSkin();
+                renderTimeline();
+            };
+            img.src = frames[currentFrameIndex];
+        }
+
+        function addNewFrame() {
+            if (isPlaying) return;
+            // Capture current frame state first
+            frames[currentFrameIndex] = mainCanvas.toDataURL();
+
+            // Create blank white frame
+            mainCtx.fillStyle = '#ffffff';
+            mainCtx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+            const blankData = mainCanvas.toDataURL();
+
+            frames.push(blankData);
+            currentFrameIndex = frames.length - 1;
+
+            renderTimeline();
+            updateOnionSkin();
+            
+            // Scroll to end of timeline
+            framesContainer.scrollLeft = framesContainer.scrollWidth;
+        }
+
+        function deleteFrame(index, e) {
+            e.stopPropagation();
+            if (frames.length <= 1) {
+                alert("You need at least one frame in your flipbook!");
+                return;
+            }
+
+            frames.splice(index, 1);
+            if (currentFrameIndex >= frames.length) {
+                currentFrameIndex = frames.length - 1;
+            }
+            loadFrame(currentFrameIndex);
+        }
+
+        function renderTimeline() {
+            framesContainer.innerHTML = '';
+            frames.forEach((frameData, idx) => {
+                const thumbDiv = document.createElement('div');
+                thumbDiv.className = `frame-thumb ${idx === currentFrameIndex ? 'active' : ''}`;
+                thumbDiv.onclick = () => loadFrame(idx);
+
+                const thumbCanvas = document.createElement('canvas');
+                thumbCanvas.width = CANVAS_WIDTH;
+                thumbCanvas.height = CANVAS_HEIGHT;
+                const tCtx = thumbCanvas.getContext('2d');
+                
+                const img = new Image();
+                img.onload = function() {
+                    tCtx.drawImage(img, 0, 0);
+                };
+                img.src = frameData;
+
+                const numSpan = document.createElement('span');
+                numSpan.className = 'frame-number';
+                numSpan.textContent = idx + 1;
+
+                thumbDiv.appendChild(thumbCanvas);
+                thumbDiv.appendChild(numSpan);
+
+                // Add delete button if more than 1 frame
+                if (frames.length > 1) {
+                    const delBtn = document.createElement('button');
+                    delBtn.innerHTML = '×';
+                    delBtn.style.cssText = 'position:absolute; top:2px; right:2px; background:rgba(0,0,0,0.5); color:#fff; border:none; border-radius:50%; width:16px; height:16px; font-size:10px; cursor:pointer; display:flex; align-items:center; justify-content:center;';
+                    delBtn.onclick = (e) => deleteFrame(idx, e);
+                    thumbDiv.appendChild(delBtn);
+                }
+
+                framesContainer.appendChild(thumbDiv);
+            });
+        }
+
+        function updateThumbnail(index) {
+            const thumbs = framesContainer.getElementsByClassName('frame-thumb');
+            if (thumbs[index]) {
+                const thumbCanvas = thumbs[index].querySelector('canvas');
+                const tCtx = thumbCanvas.getContext('2d');
+                const img = new Image();
+                img.onload = function() {
+                    tCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                    tCtx.drawImage(img, 0, 0);
+                };
+                img.src = frames[index];
+            }
+        }
+
+        // --- Animation Playback ---
+        function togglePlay() {
+            if (isPlaying) {
+                stopPlay();
+            } else {
+                startPlay();
+            }
+        }
+
+        function startPlay() {
+            if (frames.length < 2) return;
+            isPlaying = true;
+            playBtn.innerHTML = '⏹ Stop';
+            playBtn.classList.add('btn-primary');
+            
+            // Hide onion skin layer during playback for proper preview
+            onionCanvas.style.display = 'none';
+
+            let playIndex = 0;
+            playInterval = setInterval(() => {
+                const img = new Image();
+                img.onload = function() {
+                    mainCtx.clearRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                    mainCtx.drawImage(img, 0, 0);
+                };
+                img.src = frames[playIndex];
+                
+                // Highlight active thumbnail during play
+                const thumbs = framesContainer.getElementsByClassName('frame-thumb');
+                Array.from(thumbs).forEach((t, i) => {
+                    if (i === playIndex) t.classList.add('active');
+                    else t.classList.remove('active');
+                });
+
+                playIndex++;
+                if (playIndex >= frames.length) {
+                    playIndex = 0;
+                }
+            }, 150); // ~6.6 FPS flipbook speed
+        }
+
+        function stopPlay() {
+            isPlaying = false;
+            playBtn.innerHTML = '▶ Play';
+            playBtn.classList.remove('btn-primary');
+            clearInterval(playInterval);
+            
+            // Restore onion skin visibility state
+            onionCanvas.style.display = 'block';
+            loadFrame(currentFrameIndex);
+        }
+
+        // --- Save and Open Features (LocalStorage) ---
+        function saveProject() {
+            // Save current frame first
+            frames[currentFrameIndex] = mainCanvas.toDataURL();
+            
+            const projectName = projectNameInput.value.trim() || 'Untitled Animation';
+            const projectData = {
+                name: projectName,
+                date: new Date().toLocaleDateString(),
+                frames: frames
+            };
+
+            let savedProjects = JSON.parse(localStorage.getItem('flipclip_projects') || '{}');
+            savedProjects[projectName] = projectData;
+            
+            localStorage.setItem('flipclip_projects', JSON.stringify(savedProjects));
+            alert(`Project "${projectName}" saved successfully!`);
+        }
+
+        function showOpenModal() {
+            let savedProjects = JSON.parse(localStorage.getItem('flipclip_projects') || '{}');
+            projectListContainer.innerHTML = '';
+
+            const projectNames = Object.keys(savedProjects);
+            if (projectNames.length === 0) {
+                projectListContainer.innerHTML = '<p style="color:var(--text-muted); text-align:center; padding: 20px;">No saved projects found.</p>';
+            } else {
+                projectNames.forEach(name => {
+                    const proj = savedProjects[name];
+                    const item = document.createElement('div');
+                    item.className = 'project-item';
+                    
+                    item.innerHTML = `
+                        <div class="project-info">
+                            <h3>${name}</h3>
+                            <span>${proj.frames.length} frames • Saved: ${proj.date || 'Unknown'}</span>
+                        </div>
+                        <div class="project-actions">
+                            <button class="icon-btn load" title="Open Project">📂</button>
+                            <button class="icon-btn delete" title="Delete Project">🗑️</button>
+                        </div>
+                    `;
+
+                    item.querySelector('.load').onclick = (e) => {
+                        e.stopPropagation();
+                        loadProject(name, proj);
+                        openModal.classList.remove('active');
+                    };
+
+                    item.querySelector('.delete').onclick = (e) => {
+                        e.stopPropagation();
+                        if (confirm(`Delete project "${name}"?`)) {
+                            delete savedProjects[name];
+                            localStorage.setItem('flipclip_projects', JSON.stringify(savedProjects));
+                            showOpenModal(); // Refresh modal list
+                        }
+                    };
+
+                    projectListContainer.appendChild(item);
+                });
+            }
+
+            openModal.classList.add('active');
+        }
+
+        function loadProject(name, proj) {
+            if (isPlaying) stopPlay();
+            projectNameInput.value = name;
+            frames = proj.frames;
+            currentFrameIndex = 0;
+            loadFrame(0);
+        }
+
+        function createNewProject() {
+            if (confirm("Create a new project? Any unsaved changes to the current project will be lost.")) {
+                if (isPlaying) stopPlay();
+                projectNameInput.value = "New Animation";
+                frames = [];
+                currentFrameIndex = 0;
+                
+                mainCtx.fillStyle = '#ffffff';
+                mainCtx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+                frames.push(mainCanvas.toDataURL());
+                
+                renderTimeline();
+                updateOnionSkin();
+            }
+        }
+
+        // Run application on load
+        window.onload = init;
+    </script>
+</body>
+</html>
